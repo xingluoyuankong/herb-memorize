@@ -1,0 +1,67 @@
+{
+ "version": 2,
+ "subjects": [
+  {
+   "id": "tcm",
+   "name": "中药学",
+   "desc": "歌诀 · 功效 · 主治 · 性味归经",
+   "color": "#8A5A3B",
+   "data": "tcm.json",
+   "imageDir": "",
+   "fields": [
+    "功效",
+    "主治",
+    "性味",
+    "归经",
+    "用法",
+    "注意",
+    "配伍",
+    "考点",
+    "别名",
+    "基原"
+   ],
+   "quiz": {
+    "questionField": "功效",
+    "answerField": "title"
+   },
+   "enabled": true
+  },
+  {
+   "id": "zongge",
+   "name": "总纲歌诀",
+   "desc": "十八反 · 十九畏 · 妊娠禁忌 · 六陈",
+   "color": "#B4543F",
+   "data": "verses.json",
+   "imageDir": "",
+   "fields": [
+    "注解",
+    "考点"
+   ],
+   "quiz": {
+    "questionField": "注解",
+    "answerField": "title"
+   },
+   "enabled": true
+  },
+  {
+   "id": "fangji",
+   "name": "方剂学",
+   "desc": "方歌 · 组成 · 功效主治",
+   "color": "#3F6E5A",
+   "data": "fangji.json",
+   "imageDir": "",
+   "fields": [
+    "功效",
+    "主治",
+    "组成",
+    "配伍",
+    "考点"
+   ],
+   "quiz": {
+    "questionField": "功效",
+    "answerField": "title"
+   },
+   "enabled": true
+  }
+ ]
+}

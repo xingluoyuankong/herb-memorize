@@ -1,0 +1,25 @@
+# ---- 构建产物 ----
+build/
+herb.apk
+herb.apk.idsig
+
+# ---- 语音合成源文件（WAV，可由 sapi_tts.py 重新生成）----
+tts_raw/
+
+# ---- 图片抓取中间产物（原始 bin / 爬取 json / 中间图）----
+imgraw/
+imgraw2/
+imgraw3/
+imgjson/
+imgjson2/
+imgnew/
+imgnew2/
+imgnew3/
+imgcheck/
+bingjson/
+
+# ---- 日志 / 临时输出 ----
+*.log
+inst1.txt
+inst1e.txt
+inst_out.txt
