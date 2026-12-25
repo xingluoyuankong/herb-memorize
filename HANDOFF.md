@@ -61,13 +61,7 @@
   - 自动遍历 catalog.json 所有 enabled 科目
   - 文本模板与 App `Tts.buildSpeakList` 完全一致；含裸功效/裸主治/裸考点/裸注解（测验题干朗读）
   - 用法：`python sapi_tts.py synth|trans|report|all`
-- `herbapp\trans_mp3.py` wav→mp3 批量（历史用，sapi_tts 已内置同功能）
-- `herbapp\gen_tts.py` edge-tts 版（弃用：微软端点连接超时 0.4条/秒）
-- `herbapp\rename_tts.py` 中文 key→ASCII 一次性迁移（已跑完）
 - 语音源文件（wav/mp3）：`herbapp\tts_raw\<sid>\`（**勿删，增量重生成靠它**）
-
-### 安装辅助
-- `herbapp\auto_install.sh` vivo 安装确认自动化（实测被屏蔽，仅监控 lastUpdateTime 可用）
 
 ### 工具链（绝对路径，写死在脚本里）
 - Android SDK：`F:\workbuddy-ai\2026-10-15-13-14-48\sdk\bt\android-14\`（aapt2/zipalign/apksigner）+ `sdk\plat\android-11\android.jar`

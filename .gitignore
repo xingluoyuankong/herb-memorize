@@ -23,3 +23,7 @@ bingjson/
 inst1.txt
 inst1e.txt
 inst_out.txt
+img_log.txt
+img_manifest.json
+缺图清单.txt
+tools/out/
