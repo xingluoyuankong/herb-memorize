@@ -5,6 +5,7 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -34,7 +35,18 @@ public class SettingsActivity extends Activity {
         renderShows();
         renderTypes();
         renderVoices();
+        renderCloudSwitch();
+        cloudInputs[0].setText(store.cloudBaseUrl());
+        cloudInputs[1].setText(store.cloudApiKey());
+        cloudInputs[2].setText(store.cloudModel());
+        cloudInputs[3].setText(store.cloudVoice());
         refreshCheckin();
+    }
+
+    @Override
+    protected void onPause() {
+        saveAllCloudFields();
+        super.onPause();
     }
 
     @Override
@@ -130,7 +142,6 @@ public class SettingsActivity extends Activity {
         LinearLayout c2 = Ui.card(this);
         c2.setLayoutParams(Ui.lpm(this));
         c2.addView(Ui.text(this, "音色", 16, Ui.TEXT, true));
-
         // 内置语音包开关
         packRow = new LinearLayout(this);
         packRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -147,7 +158,160 @@ public class SettingsActivity extends Activity {
         c2.addView(voiceList);
         root.addView(c2);
 
+        // ===== 云端音色（OpenAI 兼容 /v1/audio/speech） =====
+        LinearLayout c5 = Ui.card(this);
+        c5.setLayoutParams(Ui.lpm(this));
+        c5.addView(Ui.text(this, "云音色配音", 16, Ui.TEXT, true));
+        c5.addView(Ui.text(this, "接入自己的音色模型：配一次，之后直接听本地录音。留空则仍用内置语音包。",
+                11, Ui.SUB, false));
+        c5.addView(Ui.space(this, 6));
+
+        cloudSwitchRow = new LinearLayout(this);
+        cloudSwitchRow.setOrientation(LinearLayout.HORIZONTAL);
+        cloudSwitchRow.setGravity(Gravity.CENTER_VERTICAL);
+        cloudSwitchRow.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+        cloudSwitchRow.setClickable(true);
+        c5.addView(cloudSwitchRow);
+
+        c5.addView(cloudField("服务地址（/v1）", "https://你的域名/v1", 0));
+        c5.addView(cloudField("API 密钥", "sk-...", 1));
+        c5.addView(cloudField("模型名", "tts-union", 2));
+        c5.addView(cloudField("音色 ID", "0001-晓晓", 3));
+
+        LinearLayout cRow = new LinearLayout(this);
+        cRow.setOrientation(LinearLayout.HORIZONTAL);
+        cRow.setPadding(0, Ui.dp(this, 8), 0, 0);
+        LinearLayout.LayoutParams crlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        crlp.topMargin = Ui.dp(this, 8);
+        cRow.setLayoutParams(crlp);
+
+        TextView fetch = Ui.ghost(this, "获取音色列表", Ui.ACCENT);
+        fetch.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        fetch.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { fetchCloudVoices(); }
+        });
+        cRow.addView(fetch);
+
+        TextView pick = Ui.ghost(this, "选择音色", Ui.PRIMARY);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        plp.leftMargin = Ui.dp(this, 10);
+        pick.setLayoutParams(plp);
+        pick.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showVoicePicker(); }
+        });
+        cRow.addView(pick);
+        c5.addView(cRow);
+
+        cloudStatus = Ui.text(this, "", 11, Ui.SUB, false);
+        cloudStatus.setPadding(0, Ui.dp(this, 6), 0, 0);
+        c5.addView(cloudStatus);
+        root.addView(c5);
+
         return sv;
+    }
+
+    private LinearLayout cloudSwitchRow, cloudFieldsBox;
+    private TextView cloudStatus;
+    private EditText[] cloudInputs = new EditText[4];
+
+    private LinearLayout cloudField(String label, String hint, final int idx) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(this, 8);
+        box.setLayoutParams(lp);
+
+        box.addView(Ui.text(this, label, 12, Ui.SUB, false));
+        EditText et = new EditText(this);
+        et.setHint(hint);
+        et.setHintTextColor(0xFFB9B0A5);
+        et.setTextColor(Ui.TEXT);
+        et.setTextSize(14);
+        et.setSingleLine(true);
+        if (idx == 1) et.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        else et.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        et.setBackground(Ui.roundStroke(0xFFFFFFFF, 10, Ui.LINE, this));
+        et.setPadding(Ui.dp(this, 12), Ui.dp(this, 9), Ui.dp(this, 12), Ui.dp(this, 9));
+        box.addView(et);
+        cloudInputs[idx] = et;
+
+        et.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean hasFocus) {
+                if (!hasFocus) saveCloudField(idx);
+            }
+        });
+        return box;
+    }
+
+    private void saveCloudField(int idx) {
+        String v = cloudInputs[idx].getText().toString().trim();
+        if (idx == 0) store.setCloudBaseUrl(v);
+        else if (idx == 1) store.setCloudApiKey(v);
+        else if (idx == 2) store.setCloudModel(v);
+        else store.setCloudVoice(v);
+    }
+
+    private void saveAllCloudFields() {
+        for (int i = 0; i < 4; i++) saveCloudField(i);
+    }
+
+    private void renderCloudSwitch() {
+        final boolean on = tts.cloudPreferred();
+        cloudSwitchRow.removeAllViews();
+        cloudSwitchRow.setBackground(Ui.round(on ? 0x143F6E5A : 0x00000000, 10, this));
+        TextView box = Ui.text(this, on ? "☑" : "☐", 18, on ? Ui.ACCENT : Ui.SUB, false);
+        box.setPadding(0, 0, Ui.dp(this, 10), 0);
+        cloudSwitchRow.addView(box);
+        cloudSwitchRow.addView(Ui.text(this, "优先使用云音色（配过的直接播录音）", 14, on ? Ui.TEXT : Ui.SUB, true));
+        cloudSwitchRow.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                tts.setCloudPreferred(!tts.cloudPreferred());
+                renderCloudSwitch();
+            }
+        });
+    }
+
+    private void fetchCloudVoices() {
+        saveAllCloudFields();
+        cloudStatus.setText("正在拉取音色列表…");
+        CloudTts.get().fetchVoices(store, new CloudTts.Cb() {
+            public void done(final boolean ok, final String msg) {
+                cloudStatus.setText(msg);
+                if (ok) toast(msg);
+            }
+        });
+    }
+
+    private void showVoicePicker() {
+        saveAllCloudFields();
+        List<CloudTts.Voice> vs = CloudTts.get().cachedVoices(store);
+        if (vs.isEmpty()) {
+            toast("先点「获取音色列表」");
+            return;
+        }
+        String[] labels = new String[vs.size()];
+        String cur = store.cloudVoice();
+        for (int i = 0; i < vs.size(); i++) {
+            CloudTts.Voice v = vs.get(i);
+            labels[i] = v.name + "（" + v.id + "）" + (v.id.equals(cur) ? " ✓" : "");
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("选择音色")
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        CloudTts.Voice v = vs.get(w);
+                        store.setCloudVoice(v.id);
+                        cloudInputs[3].setText(v.id);
+                        cloudStatus.setText("已选音色：" + v.name + "（" + v.id + "）");
+                        toast("已选：" + v.name);
+                    }
+                }).show();
+    }
+
+    private void toast(String s) {
+        try { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show(); } catch (Exception ignored) {}
     }
 
     private Store store;

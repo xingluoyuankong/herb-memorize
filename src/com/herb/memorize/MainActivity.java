@@ -58,6 +58,22 @@ public class MainActivity extends Activity {
         subjectList.setOrientation(LinearLayout.VERTICAL);
         root.addView(subjectList);
 
+        // 背诵文档入口（导入任意文档 → 选段 → 音色配音 → 听录音）
+        TextView docEntry = Ui.text(this, "📄 背书 · 导入文档配音", 15, 0xFFFFFFFF, true);
+        docEntry.setGravity(Gravity.CENTER);
+        docEntry.setBackground(Ui.round(Ui.ACCENT, 14, this));
+        docEntry.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        LinearLayout.LayoutParams dlp = Ui.lpm(this);
+        dlp.topMargin = Ui.dp(this, 4);
+        docEntry.setLayoutParams(dlp);
+        docEntry.setClickable(true);
+        docEntry.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, DocActivity.class));
+            }
+        });
+        root.addView(docEntry);
+
         // 语音设置入口
         TextView settings = Ui.text(this, "⚙ 语音设置（朗读内容 · 音色）", 13, Ui.ACCENT, true);
         settings.setBackground(Ui.roundStroke(0x00FFFFFF, 12, Ui.LINE, this));

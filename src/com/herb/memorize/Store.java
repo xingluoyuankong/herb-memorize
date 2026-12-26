@@ -318,4 +318,37 @@ public class Store {
     public void reset() {
         sp.edit().clear().apply();
     }
+
+    // ---------- 云端音色配音配置（OpenAI 兼容 /v1/audio/speech） ----------
+
+    public android.content.SharedPreferences sp() { return sp; }
+
+    public String cloudBaseUrl() { return sp.getString("cloud_base", ""); }
+    public void setCloudBaseUrl(String v) { sp.edit().putString("cloud_base", v == null ? "" : v.trim()).apply(); }
+
+    public String cloudApiKey() { return sp.getString("cloud_key", ""); }
+    public void setCloudApiKey(String v) { sp.edit().putString("cloud_key", v == null ? "" : v.trim()).apply(); }
+
+    public String cloudModel() {
+        String v = sp.getString("cloud_model", "");
+        return v.length() == 0 ? "tts-union" : v;
+    }
+    public void setCloudModel(String v) { sp.edit().putString("cloud_model", v == null ? "" : v.trim()).apply(); }
+
+    public String cloudVoice() { return sp.getString("cloud_voice", ""); }
+    public void setCloudVoice(String v) { sp.edit().putString("cloud_voice", v == null ? "" : v).apply(); }
+
+    // ---------- 背书文档（导入的任意文档 → 分段 → 配音） ----------
+
+    public JSONArray docs() {
+        try {
+            return new JSONArray(sp.getString("docs", "[]"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    public void saveDocs(JSONArray arr) {
+        sp.edit().putString("docs", arr.toString()).apply();
+    }
 }

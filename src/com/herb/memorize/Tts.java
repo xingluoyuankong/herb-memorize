@@ -384,11 +384,19 @@ public class Tts {
     }
 
     private void playCore(String key, String text, boolean inQueue) {
-        // ① 内置语音包优先（全离线，任何手机可播）；失败回退系统引擎
+        // ① 云音色优先：已配音的直接播本地音频；没配过就现场合成后播
+        if (cloudPreferred() && cloudConfigured()) {
+            File cf = cloudFile(key);
+            if (cf.exists() && cf.length() > 800) { playFile(cf, inQueue); return; }
+            playCloudThen(key, text, inQueue);
+            return;
+        }
+
+        // ② 内置语音包优先（全离线，任何手机可播）；失败回退系统引擎
         String pack = packAsset(key);
         if (pack != null && playAsset(pack, inQueue)) return;
 
-        // ② 系统引擎无中文音色时直接跳过，避免无声卡住队列
+        // ③ 系统引擎无中文音色时直接跳过，避免无声卡住队列
         if (ready && !hasChineseVoice()) {
             if (inQueue) playNext();
             return;
@@ -408,6 +416,136 @@ public class Tts {
             synthWait.remove(utt);
             fallbackSpeak(text, inQueue);
         }
+    }
+
+    // ---------- 云音色（OpenAI 兼容 /v1/audio/speech） ----------
+
+    public boolean cloudPreferred() {
+        return pref.getBoolean("cloud_prefer", true);
+    }
+
+    public void setCloudPreferred(boolean b) {
+        pref.edit().putBoolean("cloud_prefer", b).apply();
+    }
+
+    private boolean cloudConfigured() {
+        Store s = Store.get(ctx);
+        return s.cloudBaseUrl().length() > 0 && s.cloudApiKey().length() > 0
+                && s.cloudVoice().length() > 0;
+    }
+
+    public File cloudDir() {
+        File d = new File(ctx.getFilesDir(), "voice/tts");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    /** 云音色指纹：换服务/模型/音色后缓存文件名会变，避免旧音色录音混用 */
+    private String cloudFingerprint() {
+        Store s = Store.get(ctx);
+        String id = s.cloudBaseUrl() + "|" + s.cloudModel() + "|" + s.cloudVoice();
+        return "c" + Integer.toHexString(id.hashCode());
+    }
+
+    /** 列表里同级 key 的本地云配音文件 */
+    public File cloudFile(String key) {
+        return new File(cloudDir(),
+                cloudFingerprint() + "_" + key.replaceAll("[^0-9A-Za-z_.-]", "_") + ".mp3");
+    }
+
+    private void playCloudThen(final String key, String text, final boolean inQueue) {
+        final File cf = cloudFile(key);
+        CloudTts.get().synthToFile(Store.get(ctx), text, cf, new CloudTts.Cb() {
+            public void done(final boolean ok, String msg) {
+                if (ok && cf.exists() && cf.length() > 800) {
+                    playFile(cf, inQueue);
+                } else {
+                    // 云配音失败 → 回退内置包 / 系统引擎
+                    String pack = packAsset(key);
+                    if (pack != null && playAsset(pack, inQueue)) return;
+                    if (inQueue) playNext();
+                }
+            }
+        });
+    }
+
+    /** 直接播放一个本地音频文件（背书文档用） */
+    public void playFileNow(File f) {
+        stopAll();
+        if (f != null && f.exists() && f.length() > 800) playFile(f, false);
+    }
+
+    /** 依次播放多个本地音频文件（背书选段连续播放） */
+    public void playFiles(List<File> files) {
+        stopAll();
+        final List<File> list = new ArrayList<>();
+        for (File f : files) if (f != null && f.exists() && f.length() > 800) list.add(f);
+        if (list.isEmpty()) return;
+        final int[] idx = {0};
+        idx[0] = 1;
+        playFileChain(list, idx);
+    }
+
+    private void playFileChain(final List<File> list, final int[] idx) {
+        if (idx[0] > list.size()) return;
+        final File f = list.get(idx[0] - 1);
+        idx[0]++;
+        stopPlayerOnly();
+        try {
+            mp = new MediaPlayer();
+            mp.setDataSource(f.getAbsolutePath());
+            mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                public void onCompletion(MediaPlayer m) {
+                    try { m.release(); } catch (Exception ignored) {}
+                    if (mp == m) mp = null;
+                    if (idx[0] <= list.size()) playFileChain(list, idx);
+                }
+            });
+            mp.prepare();
+            mp.start();
+        } catch (Exception e) {
+            if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
+            if (idx[0] <= list.size()) playFileChain(list, idx);
+        }
+    }
+
+    private void stopPlayerOnly() {
+        if (mp != null) {
+            try { mp.stop(); mp.release(); } catch (Exception ignored) {}
+            mp = null;
+        }
+        if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} }
+    }
+
+    /** 批量把若干段文本配成音频（段号 → 文件），每段完成回调一次 */
+    public void synthBatch(final Store store, final java.util.List<String> texts,
+                           final java.util.List<File> outs,
+                           final CloudTts.Cb onOne, final CloudTts.Cb onAll) {
+        final int n = Math.min(texts.size(), outs.size());
+        final int[] i = {0};
+        final int[] okCount = {0};
+        final int[] failCount = {0};
+        // 顺序执行（用 CloudTts 内部单线程池逐条提交）
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable[] holder = new Runnable[1];
+        holder[0] = new Runnable() {
+            public void run() {
+                if (i[0] >= n) {
+                    if (onAll != null) onAll.done(failCount[0] == 0,
+                            "完成 " + okCount[0] + "/" + n + (failCount[0] > 0 ? "，失败 " + failCount[0] : ""));
+                    return;
+                }
+                final int idx = i[0]++;
+                CloudTts.get().synthToFile(store, texts.get(idx), outs.get(idx), new CloudTts.Cb() {
+                    public void done(boolean ok, String msg) {
+                        if (ok) okCount[0]++; else failCount[0]++;
+                        if (onOne != null) onOne.done(ok, msg);
+                        h.post(holder[0]);
+                    }
+                });
+            }
+        };
+        h.post(holder[0]);
     }
 
     private void fallbackSpeak(String text, boolean inQueue) {

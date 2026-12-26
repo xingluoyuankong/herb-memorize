@@ -27,3 +27,6 @@ img_log.txt
 img_manifest.json
 缺图清单.txt
 tools/out/
+
+# ---- 云端配音与背书模块本地产物 ----
+js/
