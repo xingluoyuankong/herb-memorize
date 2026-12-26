@@ -88,7 +88,14 @@
 6. **语音合成文本模板必须与 App 端一致**：`title，label。value`；药名 `title，拼音`；歌诀 `title歌诀。verse`。改模板要同步改 sapi_tts.py 的 add() 和 Tts.buildSpeakList()。
 7. MP3 规格 24kbps/16kHz/mono（libmp3lame）；语速 +8%（sapi_tts 里 rate 参数在 SAPI 是 Rate=1）。
 
-## 四、当前状态（截至 2026-11-13 00:28）
+## 四、v3.5 新增（2026-12-26）
+
+- **云音色配音**：`CloudTts.java`（OpenAI 兼容 `POST /v1/audio/speech`，`GET /v1/audio/voices` 拉音色）。设置页「云音色配音」卡：服务地址（/v1）、API 密钥、模型（默认 `tts-union`）、音色 ID，支持拉取/选择音色；`Tts.playCore` 里云音色优先（本地有录音直接播），缓存文件名带服务/模型/音色指纹，换音色自动失效。
+- **背书文档配音**：首页「📄 背书 · 导入文档配音」→ `DocActivity`。导入 txt/md/docx/pdf/epub（`DocParser`，PDF 用 pdfbox-android 2.0.27.0，资源在 `assets/com/tom_roush/...`，jar 在 `libs/`），按段落切分带页码；支持整篇 / 按页 / 按段范围 / 逐段勾选；`配音所选` 逐段调云端合成存 `filesDir/voice/<docId>_<音色指纹>/`；`播放所选` 连续播放本地 mp3；`导出配音` 写到 `Download/记一记配音/<文档名>/`（逐段 0001.mp3 + 全文合集.mp3）；也支持「✎ 手动输入一段文字配音」。
+- **构建**：`build.sh` 已改为 Linux 工具链（`ANDROID_JAR` / `R8_JAR` / `BUILD_TOOLS` 可覆盖），本机需 `openjdk-17-jdk-headless aapt zipalign apksigner zip`。产物 `herb.apk` v3.5，154MB（比 v3.4 +5.4MB，主要是 PDFBox）。
+- **注意**：阿里云/本机 git 直连 push 偶尔 TLS 断（GnuTLS -110），可 `git bundle` 后经 VPS 推送；apk 用 `gh release create v3.5 herb.apk`。
+
+## 五、v3.4 及之前状态（截至 2026-11-13 00:28）
 
 - **手机装的是 v3.3**（2026-11-05 01:22，Deflate 压缩版 → 无声的那版）
 - **v3.4（STORED 修复版）已构建、已推送**：
@@ -102,7 +109,7 @@
   - 统计页/积分体系已有，可加每日目标提醒
   - 方剂语音包音色可换（改 sapi_tts.py VOICE 后删 assets/audio/fangji 重跑）
 
-## 五、常用操作速查
+## 六、常用操作速查
 
 ```bash
 # 重建 APK（改了代码/数据后）
